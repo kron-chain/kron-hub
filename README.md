@@ -2,11 +2,18 @@
 
 KRON 公链（主网 `chainId = 89600` / 测试网 `chainId = 89601`）官方基础设施合约与后端仓库。
 
-一期交付 **Swap 合约套件**（100% 兼容 Uniswap V2 ABI 与事件）及包装原生币 **`WKRON`**；前端由独立仓库维护，后续新增其他基础设施模块（如水龙头、质押、跨链辅助合约）在 `contracts/src/` 下平级扩展，行情/统计/聚合后端服务在根目录 `backend/` 下扩展。
+一期交付 **Swap 合约套件**（保留 Uniswap V2 标准方法与事件签名，池地址计算和签名授权需使用 KRON 参数）及包装原生币 **`WKRON`**；前端由独立仓库维护，后续新增其他基础设施模块（如水龙头、质押、跨链辅助合约）在 `contracts/src/` 下平级扩展，行情/统计/聚合后端服务在根目录 `backend/` 下扩展。
+
+## KRON 主网（89600）
+
+2026-12-27，WKRON、KronSwapFactory、KronSwapRouter02 已部署，三个合约的源码均在 Blockscout 通过完整验证（Full Match）。协议费已开启。核验时（区块 `600174`）还没有交易池。
+
+- 前后端接入请使用[正式地址表](deployments/89600.json)和[合约 ABI](deployments/abis/)。
+- [主网部署记录](deployments/README.md)列出合约地址、源码及交易回执。使用已有部署无需再次运行部署命令。
 
 ## 文档导航
 
-- 部署运维与 Safe 多签治理：[`docs/deployment.md`](docs/deployment.md)
+- 部署运维与协议费管理：[`docs/deployment.md`](docs/deployment.md)
 - 前端与后端对接规范（ABI、Multicall3、事件与错误解码）：[`docs/integration.md`](docs/integration.md)
 - 部署产物与 ABI 说明：[`deployments/README.md`](deployments/README.md)
 - Agent 协作与工程约束：[`AGENTS.md`](AGENTS.md)
@@ -34,9 +41,8 @@ make test
 make export-abi
 
 # 在模拟链（89601）上执行部署脚本演练
-make dry-run
+DEPLOYER_PRIVATE_KEY= WKRON_ADDRESS= FEE_TO_SETTER= FEE_TO= make dry-run
 
-# 部署到本地开发网（89601）或 KRON 主网（89600，自动在 Blockscout 验证源码）
+# 仅在本地开发网（89601）新建一套合约时使用
 make deploy-local
-make deploy-mainnet
 ```
