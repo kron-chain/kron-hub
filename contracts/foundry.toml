@@ -1,0 +1,17 @@
+[profile.default]
+src = "src"
+out = "out"
+test = "test"
+script = "script"
+libs = ["lib"]
+solc_version = "0.8.24"
+evm_version = "cancun"
+optimizer = true
+optimizer_runs = 9999
+bytecode_hash = "ipfs"
+cbor_metadata = true
+fs_permissions = [{ access = "read-write", path = "../deployments" }]
+
+[rpc_endpoints]
+kron_local = "http://127.0.0.1:8545"
+kron_mainnet = "https://rpc.kron.homes"

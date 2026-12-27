@@ -1,0 +1,14 @@
+# Build & Foundry artifacts
+contracts/out/
+contracts/cache/
+contracts/broadcast/
+
+# Local environment secrets
+.env
+contracts/.env
+*.local
+
+# OS & editor junk
+.DS_Store
+.idea/
+.vscode/
