@@ -1,0 +1,140 @@
+{
+  "chainIds": [89600, 89601],
+  "evmVersion": "cancun",
+  "purePoA": true,
+  "genesisPredeploys": {
+    "multicall3": {
+      "name": "Multicall3",
+      "address": "0xcA11bde05977b3631167028862bE2a173976CA11",
+      "description": "Batch read-only contract calls, block metadata, and native KRON balances (aggregate3 / getEthBalance)."
+    },
+    "create2Factory": {
+      "name": "DeterministicDeploymentProxy",
+      "address": "0x4e59b44847b379578588920cA78FbF26c0B4956C",
+      "description": "Nick's CREATE2 factory for deterministic cross-chain contract addresses (Foundry default CREATE2 deployer)."
+    },
+    "safeSingletonFactory": {
+      "name": "SafeSingletonFactory",
+      "address": "0x914d7Fec6aaC8cd542e72Bca78B30650d45643d7",
+      "description": "Deterministic factory for deploying canonical Safe multisig singletons."
+    }
+  },
+  "evmPrecompiles": [
+    {
+      "address": "0x0000000000000000000000000000000000000001",
+      "name": "ecRecover",
+      "category": "ethereum_standard",
+      "standard": "Ethereum Frontier",
+      "description": "Recover signer address from secp256k1 ECDSA signature."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000002",
+      "name": "sha256",
+      "category": "ethereum_standard",
+      "standard": "Ethereum Frontier",
+      "description": "Compute SHA-256 digest."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000003",
+      "name": "ripemd160",
+      "category": "ethereum_standard",
+      "standard": "Ethereum Frontier",
+      "description": "Compute RIPEMD-160 digest."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000004",
+      "name": "identity",
+      "category": "ethereum_standard",
+      "standard": "Ethereum Frontier",
+      "description": "Copy input bytes directly to output (datacopy)."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000005",
+      "name": "modexp",
+      "category": "ethereum_standard",
+      "standard": "EIP-198 / EIP-2565",
+      "description": "Arbitrary-precision modular exponentiation."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000006",
+      "name": "bn256Add",
+      "category": "ethereum_standard",
+      "standard": "EIP-196 / EIP-1108",
+      "description": "Elliptic curve point addition on alt_bn128."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000007",
+      "name": "bn256ScalarMul",
+      "category": "ethereum_standard",
+      "standard": "EIP-196 / EIP-1108",
+      "description": "Elliptic curve scalar multiplication on alt_bn128."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000008",
+      "name": "bn256Pairing",
+      "category": "ethereum_standard",
+      "standard": "EIP-197 / EIP-1108",
+      "description": "Bilinear pairing check on alt_bn128 for ZK-SNARK verification."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000009",
+      "name": "blake2f",
+      "category": "ethereum_standard",
+      "standard": "EIP-152",
+      "description": "BLAKE2b F compression function."
+    },
+    {
+      "address": "0x000000000000000000000000000000000000000A",
+      "name": "kzgPointEvaluation",
+      "category": "ethereum_standard",
+      "standard": "EIP-4844",
+      "description": "Verify KZG polynomial commitment point evaluation proof."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000064",
+      "name": "tmHeaderValidate",
+      "category": "parlia_extension",
+      "standard": "BSC Parlia",
+      "description": "Tendermint block header validation precompile."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000065",
+      "name": "iavlMerkleProofValidate",
+      "category": "parlia_extension",
+      "standard": "BSC Parlia (Plato)",
+      "description": "IAVL Merkle proof verification precompile."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000066",
+      "name": "blsSignatureVerify",
+      "category": "parlia_extension",
+      "standard": "BSC Parlia (Luban / BEP-126)",
+      "description": "BLS12-381 aggregate signature verification."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000067",
+      "name": "cometBFTLightBlockValidate",
+      "category": "parlia_extension",
+      "standard": "BSC Parlia (Hertz)",
+      "description": "CometBFT light-client block validation."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000068",
+      "name": "verifyDoubleSignEvidence",
+      "category": "parlia_extension",
+      "standard": "BSC Parlia (Feynman)",
+      "description": "Verify validator double-sign slashing evidence."
+    },
+    {
+      "address": "0x0000000000000000000000000000000000000069",
+      "name": "secp256k1SignatureRecover",
+      "category": "parlia_extension",
+      "standard": "BSC Parlia (Feynman)",
+      "description": "Extended secp256k1 signature recovery."
+    }
+  ],
+  "inactiveNotes": [
+    "BSC PoSA system contracts (0x1000..0x2002 such as BSCValidatorSet, SlashIndicator, StakeHub) are intentionally not deployed under KRON purePoA=true.",
+    "Post-Cancun precompiles (0x0100 secp256r1/p256Verify from Haber/EIP-7951 and 0x0b..0x11 BLS12-381 curve ops from Prague/EIP-2537) are not active on KRON genesis."
+  ]
+}

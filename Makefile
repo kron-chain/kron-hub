@@ -18,6 +18,9 @@ export-abi: build
 	$(JQ) '.abi' $(CONTRACTS_DIR)/out/KronSwapFactory.sol/KronSwapFactory.json > $(ABIS_DIR)/KronSwapFactory.json
 	$(JQ) '.abi' $(CONTRACTS_DIR)/out/KronSwapPair.sol/KronSwapPair.json > $(ABIS_DIR)/KronSwapPair.json
 	$(JQ) '.abi' $(CONTRACTS_DIR)/out/KronSwapRouter02.sol/KronSwapRouter02.json > $(ABIS_DIR)/KronSwapRouter02.json
+	$(JQ) '.abi' $(CONTRACTS_DIR)/out/KronUSDT.sol/KronUSDT.json > $(ABIS_DIR)/KronUSDT.json
+	$(JQ) '.abi' $(CONTRACTS_DIR)/out/KronBridgeVault.sol/KronBridgeVault.json > $(ABIS_DIR)/KronBridgeVault.json
+	$(JQ) '.abi' $(CONTRACTS_DIR)/out/KronBridge.sol/KronBridge.json > $(ABIS_DIR)/KronBridge.json
 
 dry-run:
 	$(FORGE) script $(CONTRACTS_DIR)/script/DeploySwap.s.sol:DeploySwap --chain-id 89601 --root $(CONTRACTS_DIR)

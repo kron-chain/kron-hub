@@ -138,3 +138,70 @@ mv -i deployments/89600.pending.json deployments/89600.json
 - Disabled (`feeTo == address(0)`): all `0.30%` swap fees accrue to LPs.
 - Enabled (`feeTo != address(0)`): `feeToSetter` calls `KronSwapFactory.setFeeTo(recipient)`. Total swap fee stays `0.30%`, with `0.25%` accruing to LPs and `0.05%` (1/6 of $\sqrt{k}$ growth) minted as LP shares to `feeTo` on subsequent `mint`/`burn` calls.
 - Admin transfer: `feeToSetter` calls `KronSwapFactory.setFeeToSetter(newAdmin)` (zero address reverts).
+
+## Bridge Deployment and Backend Operations (`BSC <-> KRON USDT`)
+
+### Contract Deployment (`56` and `89600`)
+
+Mainnet deployments require explicit non-zero `BRIDGE_ADMIN` and `BRIDGE_SIGNER` (optional `BRIDGE_PAUSER` defaults to `BRIDGE_ADMIN`; see [`contracts/.env.example`](../contracts/.env.example)).
+
+1. **BSC Lock Vault (`KronBridgeVault`)**: On `chainId = 56`, `BSC_USDT_ADDRESS` defaults to canonical Binance-Peg USDT (`0x55d398326f99059fF775485246999027B3197955`). The vault has no direct admin withdrawal of principal. The admin can collect accumulated fees, replace signers, change the signature threshold and limits, and unpause the vault. Protect this role as a release authority.
+   ```bash
+   cd contracts
+   forge script script/DeployBridgeBSC.s.sol:DeployBridgeBSC --root . \
+     --rpc-url <BSC_RPC_URL> --account <bsc-deployer> --broadcast
+   ```
+2. **KRON Token and Bridge (`KronUSDT` + `KronBridge`)**: When deploying a new token, the script deploys the token and bridge, grants `KronUSDT.setMinter(bridge, true, true, BRIDGE_MINTER_CAP)`, then transfers token admin if needed. Each step is a separate transaction. For an existing `KRON_USDT_ADDRESS`, the token admin stays unchanged. If the deployer lacks token admin rights, the script returns `bridgeWired=false` and the existing admin must grant the minter role separately.
+   ```bash
+   cd contracts
+   forge script script/DeployBridgeKRON.s.sol:DeployBridgeKRON --root . \
+     --rpc-url kron_mainnet --account kron-deployer --sender "$DEPLOYER" --legacy --with-gas-price 1gwei --slow \
+     --broadcast --verify --verifier blockscout --verifier-url https://scan.kron.homes/api/
+   ```
+3. **Optional Local Collateral Minters**: `KronUSDT` admin can later authorize collateral vaults or multisig treasuries via `setMinter(minter, true, false, cap)` (`canBurnFrom = false` ensures collateral minters can only burn their own balance or explicitly approved balances, never third-party wallets or Swap pairs). Setting `setMinter(minter, true, false, 0)` freezes new minting while keeping repayment burns enabled.
+4. **Verify and promote manifests**: Check receipts and explorer source matches for every transaction. Verify both chain IDs, the token addresses and decimals, admins, pausers, signer thresholds and limits. Check `KronUSDT.minters(bridge)` on-chain for active status, burn permission and the intended cap. The pending manifest omits `bridgeWired`. Only then promote `deployments/bridge/56.pending.json` and `89600.pending.json` to `56.json` and `89600.json` and enable the service.
+5. **Fund the gas drop reserve**: Send native `KRON` directly to `KronBridge` (e.g. `50 KRON` covers 2,500 empty-wallet users at `0.02 KRON` each).
+
+### Bridge Backend (`Node.js 26 + pnpm + Multicall3`)
+
+Copy [`backend/.env.example`](../backend/.env.example) to `backend/.env` and replace the placeholder URLs. Use the verified manifests to set the contract addresses. Set `BSC_START_BLOCK` and `KRON_START_BLOCK` to the vault and bridge deployment blocks respectively. Scans resume from the saved SQLite cursors on restart. Historical event recovery also uses these start blocks.
+
+- Use two independent BSC providers. Check chain ID, finalized blocks, transaction receipts and `eth_getLogs` for the configured scan range on each provider. Check the same calls on KRON.
+- BSC mainnet always requires two matching safe receipts. The scanner can fail over, but each receipt is queried directly. Multiple paths or API keys on the same hostname are rejected. Operators must verify that different hosts belong to independent providers.
+- An unavailable provider or one still waiting for confirmations contributes no vote. Two matching providers suffice when others are unavailable. A conflicting confirmed receipt blocks minting. For a single-node test chain set `REQUIRE_MULTI_RPC=false`.
+- Use a single relayer process per database and signing wallet. Before changing fees or limits, stop new requests and reconcile outstanding transfers. BSC applies the fee in effect at release.
+
+Run from the repository root with Foundry (including Anvil) and Node.js 26 installed.
+
+```bash
+make build
+cd backend
+pnpm install --frozen-lockfile
+pnpm run typecheck
+pnpm test
+node --env-file=.env src/index.ts
+```
+
+For container deployment on `kron-archive-1`, run these commands from the repository root instead of running the host process. Attach to the archive node's Docker network for `http://kron-archive-rpc:8545`. The container uses a persistent volume for SQLite and its WAL files. The published port is restricted to host loopback.
+
+```bash
+docker build -t kron-hub-bridge:local backend
+docker run -d --name kron-hub-bridge --network kron_service_net \
+  --env-file backend/.env -e HOST=0.0.0.0 -e SQLITE_PATH=/app/data/bridge.db \
+  -p 127.0.0.1:8787:8787 -v kron-bridge-data:/app/data kron-hub-bridge:local
+```
+
+### Relayer operations and recovery
+
+1. Monitor `GET /healthz`, `lastTickAt`, both cursors, pause flags, `accounting.ok`, `bscLowGas` and `kronLowGas`. A failed scan leaves that chain's cursor at its last committed batch. Other queued transfers still run their own checks. A failed transfer is retried independently. Verify the affected provider before restarting.
+2. A reserve violation detected before signing halts both directions. With `PAUSER_PRIVATE_KEY` configured, the service attempts to pause both contracts. Confirm `paused()` on each chain and manually pause if necessary. Keep the process stopped during investigation. The in-memory halt is cleared on restart.
+3. Back up the stopped SQLite database, including any WAL files. For each `FAILED_ALERT` row compare its source event and safe block against the original contract. Reconcile principal, fees, bridge issuance and in-flight transfers. Check the target processed flag and the corresponding `Minted` or `Released` event. Investigate any conflict before resuming.
+4. After resolving the discrepancy, an operator may return one reviewed row to the queue using the following parameterized statement. Bind `:id` to the exact reviewed transfer ID and verify one affected row. Preserve the saved transaction hash and scan cursors.
+
+   ```sql
+   UPDATE bridge_transfers
+   SET status = 'DETECTED', next_retry_at = 0, error_message = NULL
+   WHERE id = :id AND status = 'FAILED_ALERT';
+   ```
+
+5. Have the admin unpause the contracts when safe. Start one relayer and verify the recovered transfer's event, actual transaction hash, fee and net amount. A processed nonce triggers reconciliation without a second payout. Previously completed records are not automatically rescanned.

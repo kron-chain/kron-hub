@@ -3,6 +3,15 @@ contracts/out/
 contracts/cache/
 contracts/broadcast/
 deployments/*.pending.json
+deployments/bridge/*.pending.json
+
+# Backend dependencies & local state
+backend/node_modules/
+backend/data/
+backend/*.db
+backend/*.db-wal
+backend/*.db-shm
+backend/.env
 
 # Local environment secrets
 .env
