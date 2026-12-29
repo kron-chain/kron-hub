@@ -14,6 +14,18 @@ Initial `feeToSetter` and `feeTo` were both set to [`0xF7b6889F904c3ebB6A2344Fda
 
 Individual pool addresses are created per token pair and queried via `factory.getPair(tokenA, tokenB)`.
 
+## Bridge Mainnet (`56` <-> `89600`)
+
+Deployed on 2026-12-29. Both KRON contracts (`KronUSDT` and `KronBridge`) are verified (Full Match) on Blockscout; the BSC lock vault binds canonical Binance-Peg USDT (`0x55d398326f99059fF775485246999027B3197955`).
+
+| Network | Contract | Address | Block / Tx |
+| --- | --- | --- | --- |
+| BSC (`56`) | `KronBridgeVault` | [`0x687a914A8251Dc779D594D5ABb8cE10F3328aA1b`](https://bscscan.com/address/0x687a914A8251Dc779D594D5ABb8cE10F3328aA1b) | [142197012](https://bscscan.com/tx/0x06ea3a57148bbe2be477b4d1efda12f641de0c064bdd4bcaa2064a0b91e1e18e) |
+| KRON (`89600`) | `KronUSDT` | [`0x31465cF65E669098E863FB4AedDa18941f63B5D0`](https://scan.kron.homes/address/0x31465cF65E669098E863FB4AedDa18941f63B5D0?tab=contract) | [775812](https://scan.kron.homes/tx/0x65097a748b31728fd7a3f5e3b5c929d772a0b791cc64277ee4ea00710f13d669) |
+| KRON (`89600`) | `KronBridge` | [`0x9a0A04160a0fA26AD99176c4F709770AabbA4B40`](https://scan.kron.homes/address/0x9a0A04160a0fA26AD99176c4F709770AabbA4B40?tab=contract) | [775814](https://scan.kron.homes/tx/0xbb649f873ba5725347dad65fded9e29af8df6462c3ee5a8724146b0f3b673b29) |
+
+On KRON (`89600`), `KronUSDT.setMinter(KronBridge, true, true, uint256.max)` executed at [block 775816](https://scan.kron.homes/tx/0x28a85a986f19191cd70508707aa57d6a80e35bc8052a84e796c67b62c0bbe55e) and token admin handoff executed at [block 775818](https://scan.kron.homes/tx/0x53eb758c4cf54573b9aab0931709ad649f29f7354642ea8d06ce854c14b8dab4). Initial governance on both chains: `admin` `0xCc30ec6AC3f707Eb002b874D2313045552698C6D`, `pauser` `0x9F0988F8256f96566A8A289Ad0494cE71eaf9C61`, `initialSigner` `0xa602aE3F90A5AD358405671430D45Cbc155EFe35` (`1-of-1` threshold). Query live role, signer, and limit getters on-chain for current state.
+
 ## Directory Layout
 
 - `deployments/<chainId>.json`: verified Swap address manifest (`chainId`, `multicall3`, `wkron`, `factory`, `router02`, `feeToSetter`, `feeTo`, `initCodePairHash`). Clients should consume this file rather than any `*.pending.json` output.

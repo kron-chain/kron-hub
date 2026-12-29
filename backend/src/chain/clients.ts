@@ -25,8 +25,6 @@ export interface BridgeClients {
   bscWallet: SignedWalletClient;
   kronWallet: SignedWalletClient;
   relayerAddress: Address;
-  bscPauserWallet?: SignedWalletClient;
-  kronPauserWallet?: SignedWalletClient;
 }
 
 export function createBridgeClients(config: BridgeEnvConfig): BridgeClients {
@@ -78,14 +76,6 @@ export function createBridgeClients(config: BridgeEnvConfig): BridgeClients {
     transport: kronTransport,
   });
 
-  const pauserAccount = config.pauserPrivateKey ? privateKeyToAccount(config.pauserPrivateKey) : undefined;
-  const bscPauserWallet = pauserAccount
-    ? createWalletClient({ account: pauserAccount, chain: bscChain, transport: bscTransport })
-    : undefined;
-  const kronPauserWallet = pauserAccount
-    ? createWalletClient({ account: pauserAccount, chain: kronChain, transport: kronTransport })
-    : undefined;
-
   return {
     bscChain,
     kronChain,
@@ -95,7 +85,5 @@ export function createBridgeClients(config: BridgeEnvConfig): BridgeClients {
     bscWallet,
     kronWallet,
     relayerAddress: relayerAccount.address,
-    bscPauserWallet,
-    kronPauserWallet,
   };
 }

@@ -107,16 +107,35 @@ test('health requires a recent successful poll', async (t) => {
   assert.equal((await engine.getHealthSnapshot()).ok, false);
 });
 
-test('accounting halt still stops both directions before signing', async (t) => {
-  const { engine, clients, queueBurn, queueDeposit, repo, writes } = setup(t);
-  queueDeposit();
+test('accounting failure marks transfer FAILED_ALERT without halting engine', async (t) => {
+  const { engine, clients, queueBurn, repo, writes } = setup(t);
   queueBurn();
-  clients.bscPublic.multicall = (async ({ contracts }: { contracts: unknown[] }) =>
-    contracts.length === 1 ? [{ status: 'success', result: false }] : [100n, 0n, 100n, 0n]) as PublicClient['multicall'];
+  const originalMulticall = clients.bscPublic.multicall;
+  clients.bscPublic.multicall = (async ({ contracts }: { contracts: unknown[] }) => {
+    if (contracts.length === 1) return [{ status: 'success', result: false }];
+    return contracts.length === 5 ? [false, 0n, 100n, 0n, 0n] : [100n, 0n, 100n, 0n];
+  }) as PublicClient['multicall'];
   await engine.runOnce();
-  assert.equal(engine.isHalted(), true);
   assert.equal(repo.findByTxHash(burn)?.status, 'FAILED_ALERT');
   assert.equal(writes(), 0);
+  assert.equal((await engine.getHealthSnapshot()).ok, false);
+
+  // Restoring reserves lets subsequent transfers process without restarting the process.
+  clients.bscPublic.multicall = originalMulticall;
+  repo.recordScannedBatch('kron', 81n, [{
+    sender: address,
+    recipient: address,
+    sourceBlockNumber: 81n,
+    sourceNonce: 2n,
+    amountWei: 20n,
+    sourceChainId: 89600,
+    targetChainId: 56,
+    sourceTxHash: deposit,
+    direction: TransferDirection.KRON_TO_BSC,
+  }]);
+  await engine.runOnce();
+  assert.equal(writes(), 1);
+  assert.equal(repo.findByTxHash(deposit)?.targetTxHash, target);
 });
 
 test('one failed processed lookup skips only that transfer, never treating it as unpaid', async (t) => {

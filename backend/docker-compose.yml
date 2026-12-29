@@ -1,0 +1,24 @@
+services:
+  kron-hub-bridge:
+    image: ghcr.io/kron-chain/kron-hub-bridge:latest
+    container_name: kron-hub-bridge
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      HOST: 0.0.0.0
+      SQLITE_PATH: /app/data/bridge.db
+    ports:
+      - "127.0.0.1:${PORT:-8787}:8787"
+    volumes:
+      - kron-bridge-data:/app/data
+    # On kron-archive-1, uncomment networks below and set KRON_RPC_URLS=http://kron-archive-rpc:8545 in .env:
+    # networks:
+    #   - kron_service_net
+
+volumes:
+  kron-bridge-data:
+
+# networks:
+#   kron_service_net:
+#     external: true

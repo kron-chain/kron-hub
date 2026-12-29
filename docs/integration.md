@@ -77,7 +77,7 @@ See [`docs/precompiles.md`](precompiles.md) and [`deployments/precompiles.json`]
 
 ### Interpreting bridge responses
 
-- Expect HTTP 503 before the first successful poll, after a failed poll or halt, on a failed accounting or health read, or when the last successful poll is at least the greater of 60 seconds and three poll intervals old. `lastTickAt` is the last successful poll time in Unix milliseconds. If health data cannot be read, only `ok: false` and a public error message are returned. Check pause and low-gas flags separately.
+- Expect HTTP 503 before the first successful poll, after a failed poll, on a failed accounting or health read, or when the last successful poll is at least the greater of 60 seconds and three poll intervals old. `lastTickAt` is the last successful poll time in Unix milliseconds. If health data cannot be read, only `ok: false` and a public error message are returned. Check pause and low-gas flags separately.
 - Only `COMPLETED` contains confirmed settlement amounts. A matching target event must come from the configured bridge or vault and match the source nonce, transaction hash, recipient and gross amount. Use `targetTxHash` for the actual settlement transaction, which may differ from the first submission. Amounts are decimal strings in the token's smallest units.
 - `RATE_LIMITED` also covers temporary RPC failures and orders waiting for settlement evidence. A processed nonce alone never completes an order. The relayer checks the saved receipt first and can search indexed target events one block range per poll if the actual hash is missing. `FAILED_ALERT` needs [operator review](deployment.md#relayer-operations-and-recovery). Treat `errorMessage` as display text and use `status` for control flow.
 

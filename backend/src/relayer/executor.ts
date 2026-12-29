@@ -10,7 +10,6 @@ import type { BridgeSigner } from '../chain/signer.ts';
 import {
   checkAccountingInvariant,
   verifyDepositAcrossRpcs,
-  type AccountingSnapshot,
 } from '../chain/verify.ts';
 import {
   type BridgeRepository,
@@ -25,7 +24,6 @@ export interface ExecutionContext {
   signer: BridgeSigner;
   repo: BridgeRepository;
   recoveryBlocks: Map<string, bigint>;
-  onAccountingViolation: (reason: string, snapshot: AccountingSnapshot) => Promise<void>;
 }
 
 function getRevertedCustomErrorName(error: unknown): string | null {
@@ -54,7 +52,6 @@ export async function executePendingTransfers(ctx: ExecutionContext): Promise<bo
     const flags = await client.multicall({ allowFailure: true, contracts }).catch(() => []);
 
     for (const [index, transfer] of pending.entries()) {
-      let violation: { reason: string; snapshot: AccountingSnapshot } | undefined;
       try {
         const flag = flags[index];
         if (flag?.status !== 'success') {
@@ -95,23 +92,20 @@ export async function executePendingTransfers(ctx: ExecutionContext): Promise<bo
           const reason = accounting.reason ?? 'Accounting invariant violated';
           if (accounting.staleRpc) {
             ctx.repo.markRateLimited(transfer.id, reason, ctx.config.pollIntervalMs);
-            healthy = false;
-            continue;
+          } else {
+            console.error(`[relayer] accounting check failed for ${transfer.id}: ${reason}`);
+            ctx.repo.markFailedAlert(transfer.id, reason);
           }
-          violation = { reason, snapshot: accounting.snapshot };
-        } else if (mint) {
+          healthy = false;
+          continue;
+        }
+        if (mint) {
           await executeBscToKron(ctx, transfer);
         } else {
           await executeKronToBsc(ctx, transfer);
         }
       } catch (error) {
         if (!handleExecutionError(ctx, transfer, error)) healthy = false;
-      }
-      // Never turn a reserve violation or a failure to persist it into a per-order retry.
-      if (violation) {
-        await ctx.onAccountingViolation(violation.reason, violation.snapshot);
-        ctx.repo.markFailedAlert(transfer.id, violation.reason);
-        return false;
       }
     }
   }

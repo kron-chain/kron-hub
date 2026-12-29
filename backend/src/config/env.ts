@@ -44,7 +44,6 @@ const rawEnvSchema = z.object({
   SIGNER_PRIVATE_KEY: privateKeySchema,
   EXTRA_SIGNER_PRIVATE_KEYS: z.string().optional().default(''),
   RELAYER_PRIVATE_KEY: z.string().optional().default(''),
-  PAUSER_PRIVATE_KEY: z.string().optional().default(''),
 
   POLL_INTERVAL_MS: z.coerce.number().int().min(200).default(3000),
   SCAN_BATCH_SIZE: z.coerce.bigint().min(1n).max(10000n).default(1000n),
@@ -77,7 +76,6 @@ export interface BridgeEnvConfig {
   };
   signerPrivateKeys: Hex[];
   relayerPrivateKey: Hex;
-  pauserPrivateKey?: Hex;
   pollIntervalMs: number;
   scanBatchSize: bigint;
   rateLimitRetryMs: number;
@@ -125,10 +123,6 @@ export function parseEnv(input: Record<string, string | undefined> = process.env
     parsed.RELAYER_PRIVATE_KEY.trim().length > 0
       ? privateKeySchema.parse(parsed.RELAYER_PRIVATE_KEY.trim())
       : parsed.SIGNER_PRIVATE_KEY;
-  const pauserPrivateKey =
-    parsed.PAUSER_PRIVATE_KEY.trim().length > 0
-      ? privateKeySchema.parse(parsed.PAUSER_PRIVATE_KEY.trim())
-      : undefined;
 
   return {
     port: parsed.PORT,
@@ -152,7 +146,6 @@ export function parseEnv(input: Record<string, string | undefined> = process.env
     },
     signerPrivateKeys,
     relayerPrivateKey,
-    pauserPrivateKey,
     pollIntervalMs: parsed.POLL_INTERVAL_MS,
     scanBatchSize: parsed.SCAN_BATCH_SIZE,
     rateLimitRetryMs: parsed.RATE_LIMIT_RETRY_MS,

@@ -144,7 +144,7 @@ test('checkAccountingInvariant uses BSC+KRON multicalls, isolates collateral min
   assert.equal(okRes.snapshot.kronBridgedSupplyWei, '80');
   assert.equal(okRes.snapshot.kronUsdtTotalSupplyWei, '5080');
 
-  // Lagging load-balanced BSC RPC behind deposit block returns staleRpc=true instead of triggering an accounting halt.
+  // Lagging load-balanced BSC RPC behind deposit block returns staleRpc=true instead of failing the accounting check.
   const staleRes = await checkAccountingInvariant({
     bscPublic: makeMockBsc(998n, 0n, 0n, 0n).client,
     kronPublic: makeMockKron(500n, 0n, 0n).client,
@@ -247,8 +247,6 @@ test('Hono API validates query inputs and batches /info reads via multicall', as
       repo,
       getHealth: async () => ({
         ok: true,
-        halted: false,
-        haltReason: null,
         cursors: { bsc: '100', kron: '10' },
         paused: { bsc: false, kron: false },
         accounting: {

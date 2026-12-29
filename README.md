@@ -1,17 +1,20 @@
 # KRON Hub (`kron-hub`)
 
-Wrapped native token (`WKRON`) and Uniswap V2-compatible AMM contracts (`KronSwap`) for KRON (`chainId = 89600`).
+Wrapped native token (`WKRON`), Uniswap V2-compatible AMM contracts (`KronSwap`), and bidirectional `BSC <-> KRON` USDT bridge contracts (`KronUSDT`, `KronBridge`, `KronBridgeVault`) + Node.js 26 backend for KRON (`chainId = 89600`).
 
-## Mainnet Contracts (`89600`)
+## Mainnet Contracts (`89600` & `56`)
 
-All three contracts are deployed on KRON Mainnet and verified (Full Match) on Blockscout. See [`deployments/89600.json`](deployments/89600.json) for machine-readable addresses, [`deployments/abis/`](deployments/abis/) for ABIs, and [`deployments/README.md`](deployments/README.md) for deployment transactions.
+All KRON Mainnet (`89600`) contracts are deployed and verified (Full Match) on Blockscout, and the BSC Mainnet (`56`) lock vault is deployed. See [`deployments/89600.json`](deployments/89600.json), [`deployments/bridge/89600.json`](deployments/bridge/89600.json), and [`deployments/bridge/56.json`](deployments/bridge/56.json) for machine-readable addresses, [`deployments/abis/`](deployments/abis/) for ABIs, and [`deployments/README.md`](deployments/README.md) for deployment transactions.
 
-| Contract | Address |
-| --- | --- |
-| `WKRON` | [`0x039e2241A48Df1daf399B09F8a257E9755e93645`](https://scan.kron.homes/address/0x039e2241A48Df1daf399B09F8a257E9755e93645?tab=contract) |
-| `KronSwapFactory` | [`0xf739a95aD119CcD6D3FF50604151dDa02982A32d`](https://scan.kron.homes/address/0xf739a95aD119CcD6D3FF50604151dDa02982A32d?tab=contract) |
-| `KronSwapRouter02` | [`0x947BdC3B035e266f5A2225DE36F4Fd5d1AeBA0d0`](https://scan.kron.homes/address/0x947BdC3B035e266f5A2225DE36F4Fd5d1AeBA0d0?tab=contract) |
-| `Multicall3` (genesis) | [`0xcA11bde05977b3631167028862bE2a173976CA11`](https://scan.kron.homes/address/0xcA11bde05977b3631167028862bE2a173976CA11) |
+| Network | Contract | Address |
+| --- | --- | --- |
+| KRON (`89600`) | `WKRON` | [`0x039e2241A48Df1daf399B09F8a257E9755e93645`](https://scan.kron.homes/address/0x039e2241A48Df1daf399B09F8a257E9755e93645?tab=contract) |
+| KRON (`89600`) | `KronSwapFactory` | [`0xf739a95aD119CcD6D3FF50604151dDa02982A32d`](https://scan.kron.homes/address/0xf739a95aD119CcD6D3FF50604151dDa02982A32d?tab=contract) |
+| KRON (`89600`) | `KronSwapRouter02` | [`0x947BdC3B035e266f5A2225DE36F4Fd5d1AeBA0d0`](https://scan.kron.homes/address/0x947BdC3B035e266f5A2225DE36F4Fd5d1AeBA0d0?tab=contract) |
+| KRON (`89600`) | `KronUSDT` | [`0x31465cF65E669098E863FB4AedDa18941f63B5D0`](https://scan.kron.homes/address/0x31465cF65E669098E863FB4AedDa18941f63B5D0?tab=contract) |
+| KRON (`89600`) | `KronBridge` | [`0x9a0A04160a0fA26AD99176c4F709770AabbA4B40`](https://scan.kron.homes/address/0x9a0A04160a0fA26AD99176c4F709770AabbA4B40?tab=contract) |
+| KRON (`89600`) | `Multicall3` (genesis) | [`0xcA11bde05977b3631167028862bE2a173976CA11`](https://scan.kron.homes/address/0xcA11bde05977b3631167028862bE2a173976CA11) |
+| BSC (`56`) | `KronBridgeVault` | [`0x687a914A8251Dc779D594D5ABb8cE10F3328aA1b`](https://bscscan.com/address/0x687a914A8251Dc779D594D5ABb8cE10F3328aA1b) |
 
 - `INIT_CODE_PAIR_HASH`: `0xe5be04e1a22b268be1643723b6b9b93fd6ab5fe94278099abf1ea1b80952ae29`
 
@@ -31,7 +34,7 @@ All three contracts are deployed on KRON Mainnet and verified (Full Match) on Bl
 
 ## Bridge Backend (`backend/`)
 
-Node.js 26 + native TypeScript + `pnpm` + `viem` + `Hono` + `Zod` + built-in `node:sqlite` relayer and read-only status API. Batches on-chain reads via `Multicall3` (`0xcA11bde05977b3631167028862bE2a173976CA11`), requires two matching BSC mainnet deposit receipts from distinct RPC hosts, and verifies the target bridge event before completing each transfer. A failed reserve check before signing halts the relayer. With a configured pauser it also attempts to pause both contracts. See [operations and recovery](docs/deployment.md#relayer-operations-and-recovery).
+Node.js 26 + native TypeScript + `pnpm` + `viem` + `Hono` + `Zod` + built-in `node:sqlite` relayer and read-only status API. Batches on-chain reads via `Multicall3` (`0xcA11bde05977b3631167028862bE2a173976CA11`), requires two matching BSC mainnet deposit receipts from distinct RPC hosts, and verifies the target bridge event before completing each transfer. A failed pre-sign reserve check refuses to sign that transfer, marks it `FAILED_ALERT`, and reports unhealthy on `/healthz`. Multi-arch Docker images (`linux/amd64`, `linux/arm64`) are published via GitHub Actions to `ghcr.io/kron-chain/kron-hub-bridge` (see [`backend/docker-compose.yml`](backend/docker-compose.yml) and [operations and recovery](docs/deployment.md#relayer-operations-and-recovery)).
 
 ## Build and Test
 

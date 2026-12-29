@@ -141,6 +141,8 @@ mv -i deployments/89600.pending.json deployments/89600.json
 
 ## Bridge Deployment and Backend Operations (`BSC <-> KRON USDT`)
 
+BSC Mainnet (`56`) and KRON Mainnet (`89600`) bridge contracts are already deployed (2026-12-29) and recorded in [`deployments/bridge/56.json`](../deployments/bridge/56.json) (`BSC_START_BLOCK=142197012`) and [`deployments/bridge/89600.json`](../deployments/bridge/89600.json) (`KRON_START_BLOCK=775814`, Full Match verified on Blockscout). The contract broadcast steps below are only needed when standing up a new devnet/testnet or fresh deployment.
+
 ### Contract Deployment (`56` and `89600`)
 
 Mainnet deployments require explicit non-zero `BRIDGE_ADMIN` and `BRIDGE_SIGNER` (optional `BRIDGE_PAUSER` defaults to `BRIDGE_ADMIN`; see [`contracts/.env.example`](../contracts/.env.example)).
@@ -164,14 +166,42 @@ Mainnet deployments require explicit non-zero `BRIDGE_ADMIN` and `BRIDGE_SIGNER`
 
 ### Bridge Backend (`Node.js 26 + pnpm + Multicall3`)
 
-Copy [`backend/.env.example`](../backend/.env.example) to `backend/.env` and replace the placeholder URLs. Use the verified manifests to set the contract addresses. Set `BSC_START_BLOCK` and `KRON_START_BLOCK` to the vault and bridge deployment blocks respectively. Scans resume from the saved SQLite cursors on restart. Historical event recovery also uses these start blocks.
+Copy [`backend/.env.example`](../backend/.env.example) to `backend/.env` (it comes pre-filled with the verified mainnet addresses and deployment blocks `BSC_START_BLOCK=142197012` / `KRON_START_BLOCK=775814`) and fill in `BSC_RPC_URLS` and `SIGNER_PRIVATE_KEY`. Scans resume from the saved SQLite cursors on restart. Historical event recovery also uses these start blocks.
 
 - Use two independent BSC providers. Check chain ID, finalized blocks, transaction receipts and `eth_getLogs` for the configured scan range on each provider. Check the same calls on KRON.
 - BSC mainnet always requires two matching safe receipts. The scanner can fail over, but each receipt is queried directly. Multiple paths or API keys on the same hostname are rejected. Operators must verify that different hosts belong to independent providers.
 - An unavailable provider or one still waiting for confirmations contributes no vote. Two matching providers suffice when others are unavailable. A conflicting confirmed receipt blocks minting. For a single-node test chain set `REQUIRE_MULTI_RPC=false`.
 - Use a single relayer process per database and signing wallet. Before changing fees or limits, stop new requests and reconcile outstanding transfers. BSC applies the fee in effect at release.
 
-Run from the repository root with Foundry (including Anvil) and Node.js 26 installed.
+#### Pre-Built Public Docker Image (GHCR)
+
+Pushing changes under `backend/` to `main` or tagging `bridge-v*` triggers [`.github/workflows/bridge-docker.yml`](../.github/workflows/bridge-docker.yml), publishing multi-arch images (`linux/amd64`, `linux/arm64`) to `ghcr.io/kron-chain/kron-hub-bridge`. After the first push, set the GitHub package visibility to **Public** so any server can pull without authentication.
+
+Start with Docker Compose (recommended on any host):
+
+```bash
+cd backend
+cp .env.example .env
+# Edit BSC_RPC_URLS and SIGNER_PRIVATE_KEY (and chmod 600 .env)
+docker compose pull && docker compose up -d
+```
+
+For co-located container deployment on `kron-archive-1`, set `KRON_RPC_URLS=http://kron-archive-rpc:8545` in `backend/.env`, attach to `kron_service_net`, and bind the API strictly to host loopback (`127.0.0.1:8787`):
+
+```bash
+docker pull ghcr.io/kron-chain/kron-hub-bridge:latest
+docker run -d --name kron-hub-bridge --restart unless-stopped \
+  --network kron_service_net \
+  --env-file backend/.env -e HOST=0.0.0.0 -e SQLITE_PATH=/app/data/bridge.db \
+  -p 127.0.0.1:8787:8787 -v kron-bridge-data:/app/data \
+  ghcr.io/kron-chain/kron-hub-bridge:latest
+```
+
+To build locally from source instead of pulling GHCR, run `docker build -t kron-hub-bridge:local backend` and substitute `kron-hub-bridge:local`.
+
+#### Local Host Development / Testing
+
+Run from the repository root with Foundry (including Anvil) and Node.js 26 installed:
 
 ```bash
 make build
@@ -182,19 +212,10 @@ pnpm test
 node --env-file=.env src/index.ts
 ```
 
-For container deployment on `kron-archive-1`, run these commands from the repository root instead of running the host process. Attach to the archive node's Docker network for `http://kron-archive-rpc:8545`. The container uses a persistent volume for SQLite and its WAL files. The published port is restricted to host loopback.
-
-```bash
-docker build -t kron-hub-bridge:local backend
-docker run -d --name kron-hub-bridge --network kron_service_net \
-  --env-file backend/.env -e HOST=0.0.0.0 -e SQLITE_PATH=/app/data/bridge.db \
-  -p 127.0.0.1:8787:8787 -v kron-bridge-data:/app/data kron-hub-bridge:local
-```
-
 ### Relayer operations and recovery
 
 1. Monitor `GET /healthz`, `lastTickAt`, both cursors, pause flags, `accounting.ok`, `bscLowGas` and `kronLowGas`. A failed scan leaves that chain's cursor at its last committed batch. Other queued transfers still run their own checks. A failed transfer is retried independently. Verify the affected provider before restarting.
-2. A reserve violation detected before signing halts both directions. With `PAUSER_PRIVATE_KEY` configured, the service attempts to pause both contracts. Confirm `paused()` on each chain and manually pause if necessary. Keep the process stopped during investigation. The in-memory halt is cleared on restart.
+2. A reserve check failure detected before signing refuses to sign that transfer, marks it `FAILED_ALERT`, and makes `/healthz` report `503` (the backend does not auto-pause contracts or halt the process). If an on-chain emergency pause is required, call `pause()` manually with the `admin` or `pauser` wallet on each chain.
 3. Back up the stopped SQLite database, including any WAL files. For each `FAILED_ALERT` row compare its source event and safe block against the original contract. Reconcile principal, fees, bridge issuance and in-flight transfers. Check the target processed flag and the corresponding `Minted` or `Released` event. Investigate any conflict before resuming.
 4. After resolving the discrepancy, an operator may return one reviewed row to the queue using the following parameterized statement. Bind `:id` to the exact reviewed transfer ID and verify one affected row. Preserve the saved transaction hash and scan cursors.
 
@@ -204,4 +225,4 @@ docker run -d --name kron-hub-bridge --network kron_service_net \
    WHERE id = :id AND status = 'FAILED_ALERT';
    ```
 
-5. Have the admin unpause the contracts when safe. Start one relayer and verify the recovered transfer's event, actual transaction hash, fee and net amount. A processed nonce triggers reconciliation without a second payout. Previously completed records are not automatically rescanned.
+5. If contracts were manually paused, have the admin unpause them when safe. Start one relayer and verify the recovered transfer's event, actual transaction hash, fee and net amount. A processed nonce triggers reconciliation without a second payout. Previously completed records are not automatically rescanned.

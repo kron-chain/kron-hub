@@ -16,8 +16,6 @@ import { scanBothChains } from './scanner.ts';
 
 export interface EngineHealthSnapshot {
   ok: boolean;
-  halted: boolean;
-  haltReason: string | null;
   cursors: {
     bsc: string | null;
     kron: string | null;
@@ -50,8 +48,6 @@ export class BridgeEngine {
   private readonly recoveryBlocks = new Map<string, bigint>();
   private timer: NodeJS.Timeout | null = null;
   private isTickRunning = false;
-  private halted = false;
-  private haltReason: string | null = null;
   private lastTickOk = false;
   private lastTickAt: number | null = null;
 
@@ -82,16 +78,8 @@ export class BridgeEngine {
     }
   }
 
-  isHalted(): boolean {
-    return this.halted;
-  }
-
-  getHaltReason(): string | null {
-    return this.haltReason;
-  }
-
   async runOnce(): Promise<void> {
-    if (this.isTickRunning || this.halted) return;
+    if (this.isTickRunning) return;
     this.isTickRunning = true;
     try {
       const scanned = await scanBothChains(this.config, this.clients, this.repo);
@@ -101,11 +89,8 @@ export class BridgeEngine {
         signer: this.signer,
         repo: this.repo,
         recoveryBlocks: this.recoveryBlocks,
-        onAccountingViolation: async (reason) => {
-          await this.haltAndAttemptPause(reason);
-        },
       });
-      this.lastTickOk = scanned && executed && !this.halted;
+      this.lastTickOk = scanned && executed;
       if (this.lastTickOk) this.lastTickAt = Date.now();
     } catch {
       this.lastTickOk = false;
@@ -195,9 +180,7 @@ export class BridgeEngine {
     const maxAgeMs = Math.max(60_000, 3 * this.config.pollIntervalMs);
     const recent = this.lastTickAt !== null && Date.now() - this.lastTickAt < maxAgeMs;
     return {
-      ok: this.lastTickOk && recent && !this.halted && accounting.ok,
-      halted: this.halted,
-      haltReason: this.haltReason,
+      ok: this.lastTickOk && recent && accounting.ok,
       cursors: {
         bsc: bscCursor !== null ? bscCursor.toString() : null,
         kron: kronCursor !== null ? kronCursor.toString() : null,
@@ -216,35 +199,5 @@ export class BridgeEngine {
       },
       lastTickAt: this.lastTickAt,
     };
-  }
-
-  private async haltAndAttemptPause(reason: string): Promise<void> {
-    this.halted = true;
-    this.haltReason = reason;
-    console.error(`[relayer] CRITICAL ACCOUNTING HALT: ${reason}`);
-
-    if (this.clients.bscPauserWallet) {
-      try {
-        await this.clients.bscPauserWallet.writeContract({
-          address: this.config.bsc.vaultAddress,
-          abi: kronBridgeVaultAbi,
-          functionName: 'pause',
-        });
-      } catch {
-        console.error('[relayer] auto-pause BSC failed');
-      }
-    }
-
-    if (this.clients.kronPauserWallet) {
-      try {
-        await this.clients.kronPauserWallet.writeContract({
-          address: this.config.kron.bridgeAddress,
-          abi: kronBridgeAbi,
-          functionName: 'pause',
-        });
-      } catch {
-        console.error('[relayer] auto-pause KRON failed');
-      }
-    }
   }
 }
